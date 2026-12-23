@@ -85,13 +85,20 @@ function App() {
 
   // Tính toán dữ liệu 7 ngày (Mon -> Sun) cho Tracker & Progress History từ Nutrition + Training thực tế
   const scheduleMap = useMemo(
-    () => getTrainingScheduleMap(metrics ? metrics.sessions : 3),
+    () => getTrainingScheduleMap(metrics),
     [metrics]
   );
+  const cycleDays = useMemo(
+  () => buildRollingCycleDays(metrics ? metrics.startWeekdayIdx : getTodayWeekdayIndex()),
+  [metrics]
+);
 
-  const trackerData = useMemo(() => {
+
+    const trackerData = useMemo(() => {
     if (!hasProfile) return [];
-    return WEEKDAY_KEYS.map((dayKey, idx) => {
+    return cycleDays.map((d) => {
+      const idx = d.weekdayIdx;
+      const dayKey = d.short;
       const isTrainingDay = scheduleMap[idx];
       const plan = calculatePlayerPlan(metrics, isTrainingDay);
       const meals = buildMealsForDay(plan, dayKey);
@@ -112,7 +119,8 @@ function App() {
         exercises.length > 0 ? Math.round((completedExCount / exercises.length) * 100) : 0;
 
       return {
-        id: idx + 1,
+        id: d.offset + 1,
+        weekdayIdx: idx,
         day: `${dayKey} (${isTrainingDay ? 'Train' : 'Rest'})`,
         shortDay: dayKey,
         isTrainingDay,
@@ -121,7 +129,8 @@ function App() {
         overall: Math.round((nutritionPct + trainingPct) / 2),
       };
     });
-  }, [hasProfile, metrics, scheduleMap, dailyLogs]);
+  }, [hasProfile, metrics, cycleDays, scheduleMap, dailyLogs]);
+
 
   // Ngày hiện tại trong tuần (Mon=0 .. Sun=6)
   const todayWeekdayIdx = (new Date().getDay() + 6) % 7;
@@ -189,12 +198,13 @@ function App() {
           onGoHome: () => setActivePage('home'),
           onReset: handleResetAllProgress,
         }),
-      activePage === 'ai' && h(AiCoachView, { metrics }),
+
       activePage === 'nutrition' &&
         h(NutritionView, {
           hasProfile,
           metrics,
           scheduleMap,
+          cycleDays,
           dailyLogs,
           updateDayLog,
           defaultDayIdx: todayWeekdayIdx,
@@ -205,6 +215,7 @@ function App() {
           hasProfile,
           metrics,
           scheduleMap,
+          cycleDays,
           dailyLogs,
           updateDayLog,
           trackerData,
@@ -212,6 +223,7 @@ function App() {
           onGoHome: () => setActivePage('home'),
         })
     ),
+    h(FloatingAiCoach, { metrics }),
     showIdCard &&
       h(UserIdCardModal, {
         user,

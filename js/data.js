@@ -55,9 +55,19 @@ function getDefaultTrainingOffsets(sessionsPerWeek) {
   return getDefaultOffsets(sessionsPerWeek);
 }
 
-function getTrainingScheduleMap(sessionsPerWeek) {
-  const offsets = getDefaultOffsets(sessionsPerWeek);
-  return Array.from({ length: 7 }, (_, idx) => offsets.includes(idx));
+function getTrainingScheduleMap(metricsOrSessions) {
+  const isObj = metricsOrSessions && typeof metricsOrSessions === 'object';
+  const sessions = isObj ? metricsOrSessions.sessions : metricsOrSessions;
+  const startIdx = isObj && metricsOrSessions.startWeekdayIdx !== undefined
+    ? Number(metricsOrSessions.startWeekdayIdx)
+    : 0;
+  const offsets = isObj && Array.isArray(metricsOrSessions.trainingOffsets)
+    ? metricsOrSessions.trainingOffsets
+    : getDefaultOffsets(sessions);
+
+  // Quy đổi offset (0..6 tính từ startIdx) sang weekdayIdx (0=Mon .. 6=Sun)
+  const trainWeekdays = offsets.map((off) => (startIdx + Number(off)) % 7);
+  return Array.from({ length: 7 }, (_, weekdayIdx) => trainWeekdays.includes(weekdayIdx));
 }
 
 const DEFAULT_METRICS = {

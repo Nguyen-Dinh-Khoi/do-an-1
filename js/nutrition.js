@@ -6,6 +6,7 @@ function NutritionView({
   hasProfile,
   metrics,
   scheduleMap,
+  cycleDays,
   dailyLogs,
   updateDayLog,
   defaultDayIdx = 0,
@@ -124,14 +125,16 @@ function NutritionView({
             h(IconChevron, { open: dayMenuOpen })
           ),
           dayMenuOpen &&
+                     dayMenuOpen &&
             h(
               'div',
               { className: 'selector-dropdown-menu' },
-              WEEKDAY_LABELS.map((lbl, idx) =>
-                h(
+              (cycleDays || buildRollingCycleDays()).map((d) => {
+                const idx = d.weekdayIdx;
+                return h(
                   'button',
                   {
-                    key: lbl,
+                    key: d.offset,
                     type: 'button',
                     className: `selector-dropdown-item ${idx === selectedDayIdx ? 'active' : ''}`,
                     onClick: () => {
@@ -139,14 +142,14 @@ function NutritionView({
                       setDayMenuOpen(false);
                     },
                   },
-                  h('span', null, lbl),
+                  h('span', null, d.label),
                   h(
                     'span',
                     { className: 'selector-current-tag' },
                     scheduleMap[idx] ? 'Train' : 'Rest'
                   )
-                )
-              )
+                );
+              })
             )
         ),
         h(

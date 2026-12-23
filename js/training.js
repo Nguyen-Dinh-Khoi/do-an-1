@@ -6,6 +6,7 @@ function TrainingView({
   hasProfile,
   metrics,
   scheduleMap,
+  cycleDays,
   dailyLogs,
   updateDayLog,
   trackerData,
@@ -38,7 +39,8 @@ function TrainingView({
 
   const isTrainingDay = Boolean(scheduleMap[selectedDayIdx]);
   const plan = useMemo(() => calculatePlayerPlan(metrics, isTrainingDay), [metrics, isTrainingDay]);
-  const dayTrackerRow = trackerData[selectedDayIdx] || { nutrition: 0, training: 0 };
+  const dayTrackerRow = trackerData.find((r) => r.weekdayIdx === selectedDayIdx) || { nutrition: 0, training: 0 };
+
   const nutritionPct = dayTrackerRow.nutrition;
   const isLowFuel = isTrainingDay && nutritionPct < 50;
 
@@ -115,23 +117,25 @@ function TrainingView({
     h(
       'div',
       { className: 'training-day-tabs', style: { gridTemplateColumns: 'repeat(7, 1fr)' } },
-      WEEKDAY_KEYS.map((dayKey, idx) => {
+      (cycleDays || buildRollingCycleDays()).map((d) => {
+        const idx = d.weekdayIdx;
         const isTrain = scheduleMap[idx];
-        const rowStat = trackerData[idx] || { training: 0 };
-        return h(
+        const rowStat = trackerData.find((r) => r.weekdayIdx === idx) || { training: 0 };
+          return h(
           'button',
           {
-            key: dayKey,
+            key: d.offset,
             type: 'button',
             className: `day-tab-btn ${idx === selectedDayIdx ? 'active' : ''}`,
             onClick: () => setSelectedDayIdx(idx),
           },
-          h('span', { className: 'day-tab-name' }, dayKey),
+          h('span', { className: 'day-tab-name' }, d.short),
           h('span', { className: 'day-tab-focus' }, isTrain ? 'Training Day' : 'Rest Day'),
           h('span', { className: 'day-tab-count' }, `${rowStat.training}%`)
         );
       })
     ),
+
     // Session Banner
     h(
       'div',

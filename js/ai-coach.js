@@ -1,8 +1,3 @@
-/* =========================================================
- * AI COACH VIEW: one text box -> one button -> one label
- * Calls the backend (POST /api/classify); the API key never reaches the browser.
- * ========================================================= */
-
 function IconAI({ size = 20, className = '' } = {}) {
   return h(
     'svg',
@@ -17,95 +12,156 @@ const AI_EXAMPLES = [
   'How can I get faster over the first 10 metres?',
   'What should I eat 3 hours before a match?',
 ];
-
-function AiCoachView({ metrics }) {
+function FloatingAiCoach({ metrics }) {
+  const [isOpen, setIsOpen] = useState(false);
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState('');
+  const [messages, setMessages] = useState([]);
 
   const posInfo = metrics && POSITION_DATA[metrics.position] ? POSITION_DATA[metrics.position] : null;
   const positionName = posInfo ? posInfo.name : '';
 
-  const handleClassify = async () => {
-    if (!question.trim()) {
-      setError('Please enter a question first.');
-      return;
-    }
+  const handleClassify = async (customQuestion) => {
+    const q = (typeof customQuestion === 'string' ? customQuestion : question).trim();
+    if (!q || loading) return;
+
+    setMessages((prev) => [...prev, { role: 'user', text: q }]);
+    setQuestion('');
     setLoading(true);
-    setError('');
-    setResult(null);
+
     try {
       const res = await fetch('/api/classify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, position: positionName }),
+        body: JSON.stringify({ question: q, position: positionName }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Request failed');
-      setResult(data);
+
+      setMessages((prev) => [
+        ...prev,
+        { role: 'ai', label: data.label, tip: data.tip },
+      ]);
     } catch (e) {
-      setError(e.message || 'Something went wrong. Please try again.');
+      setMessages((prev) => [
+        ...prev,
+        { role: 'error', text: e.message || 'Failed to fetch. Run python server.py and open http://localhost:8000' },
+      ]);
     } finally {
       setLoading(false);
     }
   };
 
   return h(
-    'section',
-    { className: 'ai-coach-view' },
-    h(
-      'div',
-      { className: 'section-page-header' },
+    'div',
+    { className: 'ai-widget-container' },
+    isOpen &&
       h(
         'div',
-        null,
-        h('h2', null, 'AI Coach'),
-        h('p', null, positionName ? `Answering for ${positionName}` : 'Tip: save your Player Metrics on Home so the AI knows your position.')
-      )
-    ),
-    h(
-      'div',
-      { className: 'meal-list-card', style: { padding: '24px' } },
-      h('h3', { style: { marginBottom: '12px' } }, 'Ask about your fitness'),
-      h('textarea', {
-        value: question,
-        maxLength: 500,
-        rows: 4,
-        placeholder: 'e.g. I run out of breath late in the match...',
-        onChange: (e) => setQuestion(e.target.value),
-        style: {
-          width: '100%', padding: '12px', borderRadius: '10px', resize: 'vertical',
-          background: 'var(--bg-secondary)', color: 'var(--text-primary)',
-          border: '1px solid var(--bg-hover)', fontFamily: 'inherit', fontSize: '15px',
-        },
-      }),
-      h(
-        'div',
-        { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', margin: '12px 0' } },
-        AI_EXAMPLES.map((ex) =>
-          h('button', {
-            key: ex, type: 'button', className: 'btn-secondary',
-            onClick: () => setQuestion(ex), style: { fontSize: '13px' },
-          }, ex)
-        )
-      ),
-      h(
-        'button',
-        { type: 'button', className: 'btn-primary', onClick: handleClassify, disabled: loading },
-        loading ? 'Classifying...' : 'Classify'
-      ),
-      error && h('p', { style: { color: '#f87171', marginTop: '12px' } }, error),
-      result &&
+        { className: 'ai-chat-window', role: 'dialog', 'aria-label': 'AI Coach Chat' },
         h(
           'div',
-          { style: { marginTop: '20px', padding: '16px', borderRadius: '12px', background: 'var(--bg-secondary)', border: '1px solid var(--orange-primary)' } },
-          h('div', { style: { color: 'var(--text-muted)', fontSize: '13px' } }, 'Category'),
-          h('div', { style: { color: 'var(--orange-bright)', fontSize: '24px', fontWeight: 700, margin: '4px 0 10px' } }, result.label),
-          h('div', { style: { color: 'var(--text-secondary)' } }, result.tip)
+          { className: 'ai-chat-header' },
+          h(
+            'div',
+            { className: 'ai-chat-title-wrap' },
+            h(IconAI, { size: 20, className: 'icon-nutrition-color' }),
+            h(
+              'div',
+              null,
+              h('div', { className: 'ai-chat-title' }, 'AI Coach'),
+              h(
+                'div',
+                { className: 'ai-chat-sub' },
+                positionName ? `Answering for ${positionName}` : 'Tip: Save Player Metrics on Home'
+              )
+            )
+          ),
+          h(
+            'button',
+            { type: 'button', className: 'id-card-close', onClick: () => setIsOpen(false) },
+            '×'
+          )
         ),
-      h('p', { style: { color: 'var(--text-muted)', fontSize: '12px', marginTop: '16px' } },
-        'AI suggestions are for reference only and do not replace a doctor or a nutritionist.')
+        h(
+          'div',
+          { className: 'ai-chat-messages' },
+          messages.length === 0 &&
+            h(
+              'div',
+              { style: { fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5 } },
+              'Ask about your fitness, speed, endurance, or pre-match nutrition. AI suggestions do not replace a doctor.'
+            ),
+          messages.map((msg, idx) => {
+            if (msg.role === 'user') {
+              return h('div', { key: idx, className: 'ai-msg-user' }, msg.text);
+            }
+            if (msg.role === 'error') {
+              return h('div', { key: idx, className: 'ai-msg-error' }, msg.text);
+            }
+            return h(
+              'div',
+              { key: idx, className: 'ai-msg-bot' },
+              h('div', { className: 'ai-msg-cat-tag' }, 'Category'),
+              h('div', { className: 'ai-msg-label' }, msg.label),
+              h('div', { className: 'ai-msg-tip' }, msg.tip)
+            );
+          }),
+          loading &&
+            h('div', { style: { fontSize: '0.78rem', color: 'var(--text-muted)' } }, 'Classifying...')
+        ),
+        h(
+          'div',
+          { className: 'ai-chat-examples' },
+          AI_EXAMPLES.map((ex) =>
+            h(
+              'button',
+              {
+                key: ex,
+                type: 'button',
+                className: 'ai-example-chip',
+                onClick: () => handleClassify(ex),
+              },
+              ex
+            )
+          )
+        ),
+        h(
+          'div',
+          { className: 'ai-chat-input-bar' },
+          h('input', {
+            type: 'text',
+            className: 'ai-chat-input',
+            value: question,
+            maxLength: 500,
+            placeholder: 'Ask about your fitness...',
+            onChange: (e) => setQuestion(e.target.value),
+            onKeyDown: (e) => {
+              if (e.key === 'Enter') handleClassify();
+            },
+          }),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'btn-primary',
+              onClick: () => handleClassify(),
+              disabled: loading,
+              style: { padding: '8px 14px', fontSize: '0.84rem' },
+            },
+            'Send'
+          )
+        )
+      ),
+    h(
+      'button',
+      {
+        type: 'button',
+        className: 'ai-bubble-btn',
+        onClick: () => setIsOpen((prev) => !prev),
+        title: 'Open AI Coach',
+      },
+      isOpen ? h('span', { style: { fontSize: '24px', fontWeight: 700, lineHeight: 1 } }, '×') : h(IconAI, { size: 24 })
     )
   );
 }

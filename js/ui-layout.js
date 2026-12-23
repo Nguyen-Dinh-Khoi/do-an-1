@@ -60,19 +60,7 @@ function Sidebar({ activePage, setActivePage, progressOpen, setProgressOpen, use
             h('span', { className: 'nav-item-left' }, h(IconChart), h('span', null, 'Tracker'))
           )
         ),
-        h(
-          'li',
-          null,
-          h(
-            'button',
-            {
-              type: 'button',
-              className: `nav-item-btn ${activePage === 'ai' ? 'active' : ''}`,
-              onClick: () => setActivePage('ai'),
-            },
-            h('span', { className: 'nav-item-left' }, h(IconAI), h('span', null, 'AI Coach'))
-          )
-        ),
+        
         h(
           'li',
           null,
